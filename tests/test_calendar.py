@@ -448,9 +448,9 @@ def test_main_calendar_list_matches_config_and_names():
     root = Path(__file__).parent.parent
     files = sorted(str(p) for p in DATA.glob("*.yaml")) + sorted(
         str(p) for p in (root / "data/people").glob("*.yaml")) + [str(root / "data/carpool.yaml")]
-    main, _ = split_subscriptions(feed_catalog(files), root / "data/site.yaml")
+    main, _ = split_subscriptions(feed_catalog(files, root / "data/site.yaml"), root / "data/site.yaml")
     assert [c["name"] for c in main] == [
-        "Carpool Calendar", "F School Calendar", "Brighton Calendar", "Butler Middle Calendar",
+        "First Up", "Carpool Calendar", "F School Calendar", "Brighton Calendar", "Butler Middle Calendar",
         "Butler Elementary Calendar", "S School Calendar", "L School Calendar", "D School Calendar",
         "R School Calendar", "M School Calendar", "B School Calendar"]
 
@@ -470,3 +470,27 @@ def test_svea_is_free_after_third_period_in_t2():
     assert ("11:36", "Lunch") in day(dt.date(2026, 9, 1))  # T1 keeps lunch
     assert ("12:17", "AP English Language & Composition") in day(dt.date(2027, 3, 1))  # T3
     assert not any("Canyons Online" in str(e["SUMMARY"]) for e in evs)
+
+
+def test_first_up_merges_kids_and_picks_earliest():
+    from sbtical.first_up import first_things
+
+    data = {
+        "kids": [
+            {"initial": "F", "days": {"2026-12-17": {"items": [["07:30", "09:55", "CTEC AM Class", True, "ctec"]]}}},
+            {"initial": "S", "days": {"2026-12-17": {"items": [["07:45", "08:46", "English", True, "brighton"]]}}},
+            {"initial": "L", "days": {"2026-12-17": {"items": [["07:45", "08:46", "History", True, "brighton"]]}}},
+            {"initial": "D", "days": {"2026-12-17": {"items": [["07:20", "07:50", "Maker Space", True, "butler"]]}}},
+            {"initial": "R", "days": {"2026-12-17": {"items": [["07:20", "07:50", "Maker Space", True, "butler"]]}}},
+            {"initial": "M", "days": {"2026-12-17": {"items": [["08:20", "11:10", "4th Grade", True, "butler-elementary"]]}}},
+            {"initial": "B", "days": {"2026-12-17": {"items": [["08:20", "12:35", "1st Grade", True, "butler-elementary"]]}}},
+        ],
+        "carpool": {"2026-12-17": [
+            ["07:00", "07:15", "Mid AM", "C/J Pickup (Maker's Club)", "C/J", [["07:00", "butler", ["D", "R"]]]],
+            ["07:45", "08:00", "Elem AM", "VB Pickup", "VB", [["07:45", "butler-elementary", ["B", "M"]]]],
+            ["15:10", "15:45", "PM", "Aaron Pickup", "Aaron", [["15:15", "butler-elementary", ["B", "M"]]]],
+        ]},
+    }
+    got = first_things(data, {"brighton": "Brighton", "ctec": "CTEC"})["2026-12-17"]
+    assert [f"{''.join(k)}: {t}" for _s, t, _d, k in got] == [
+        "DR: 7:00 Pickup", "F: CTEC 7:30", "SL: Brighton 7:45", "MB: 7:45 Pickup"]
