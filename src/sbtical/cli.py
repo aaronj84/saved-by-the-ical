@@ -90,6 +90,12 @@ def cmd_build(args) -> int:
             _write(dest / f"{feed.id}.ics", build_feed(school, feed, days=days))
         for student in (s for s in school.students if s.publish):
             _write(dest / f"{student.id}.ics", build_student_feed(school, student, days=days))
+    from .first_up import build_first_up_feed
+    from .site import first_up_config
+
+    if (fu := first_up_config()) and (cal := build_first_up_feed(args.files)) is not None:
+        (out / "family").mkdir(parents=True, exist_ok=True)
+        _write(out / "family" / f"{fu['id']}.ics", cal)
     return 0
 
 
@@ -119,7 +125,7 @@ def render_links(files, out: str, base_url: str, config: Path = Path("data/site.
         lines.append(f"**{c['name']}**" + (f" — {c['description']}" if c.get("description") else ""))
         lines.extend(["", "```", url, "```", ""])
 
-    main, rest = split_subscriptions(feed_catalog(files), config)
+    main, rest = split_subscriptions(feed_catalog(files, config), config)
     if main:
         lines += ["### Our calendars", ""]
         for c in main:

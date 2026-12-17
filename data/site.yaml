@@ -18,6 +18,7 @@ columns:
 # Shown first on the site and in the README; everything else is listed under
 # "More calendars".
 subscribe:
+  - family/first-last
   - carpool/all
   - people/class-schedule-f
   - brighton/calendar
@@ -29,3 +30,13 @@ subscribe:
   - butler/class-schedule-r
   - butler-elementary/class-schedule-m
   - butler-elementary/class-schedule-b
+
+# "First & Last": when each kid's day starts (first class or morning carpool
+# pickup) and ends (afternoon carpool pickup, or their last class), with kids
+# who share it merged ("DR: 7:00 Pickup", "SL: Brighton out 2:30").
+#   labels: what to call each school in event names (default: its short name)
+first_up:
+  id: first-last
+  name: First & Last
+  description: "When each kid's day starts and ends: first class or pickup, and last class or afternoon pickup."
+  labels: { brighton: Brighton, jordan: Jordan, ctec: CTEC, butler: Butler, butler-elementary: Butler Elem }

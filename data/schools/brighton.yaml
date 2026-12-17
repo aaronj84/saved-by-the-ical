@@ -137,7 +137,7 @@ students:
       "4": { T1: Business Office Specialist, T3: AP English Language & Composition }
       "5": { T1: Girls Soccer, T3: Secondary Math 3 Honors }
       app: { T1: APP, T2: APP }
-  # Fynn's Brighton part only (Periods 4-5); published combined with his
+  # F's Brighton part only (Periods 4-5); published combined with his
   # Jordan/CTEC mornings via data/people/class-schedule-f.yaml.
   - id: class-schedule-f-brighton
     name: Class Schedule F (Brighton part)

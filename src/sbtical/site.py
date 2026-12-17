@@ -41,9 +41,13 @@ def _add_calendar(days: dict, cal, school_id: str) -> None:
                 d += dt.timedelta(days=1)
 
 
-def feed_catalog(files) -> list[dict]:
+def feed_catalog(files, config: Path | None = None) -> list[dict]:
     """Every published feed: {path, name, description, group}, in file order."""
     out = []
+    fu = first_up_config(config)
+    if fu:
+        out.append({"path": f"family/{fu['id']}", "name": fu["name"], "description": fu.get("description"),
+                    "group": "Family"})
     for path in files:
         if is_carpool_file(path):
             for f in load_carpool(path).feeds:
@@ -63,6 +67,17 @@ def feed_catalog(files) -> list[dict]:
                     out.append({"path": f"{school.id}/{st.id}", "name": st.name,
                                 "description": st.description, "group": "Kids"})
     return out
+
+
+def first_up_config(config: Path | None = None) -> dict | None:
+    """The `first_up` block of data/site.yaml (the morning "who's first" feed), if any."""
+    config = config or Path("data/site.yaml")
+    if not config.exists():
+        return None
+    fu = (yaml.safe_load(config.read_text()) or {}).get("first_up")
+    if fu and ("id" not in fu or "name" not in fu):
+        raise ValueError(f"{config}: first_up needs id and name")
+    return fu
 
 
 def split_subscriptions(catalog: list[dict], config: Path) -> tuple[list[dict], list[dict]]:
@@ -161,7 +176,8 @@ def _columns(config: Path, loaded: dict[str, School]) -> list[dict]:
     return cols
 
 
-def build_site(files: list[str], out: Path, feeds_dir: Path, config: Path | None = None) -> None:
+def collect(files: list[str], config: Path | None = None) -> dict:
+    """Everything the site shows (schedule.json), without writing anything."""
     kids, feeds, schools = [], [], []
     loaded: dict[str, School] = {}
     carpool: dict[str, list] = {}
@@ -214,12 +230,16 @@ def build_site(files: list[str], out: Path, feeds_dir: Path, config: Path | None
     order = ["butler-elementary", "butler", "jordan", "ctec", "brighton"]
     schools.sort(key=lambda s: (order.index(s["id"]) if s["id"] in order else 99, s["name"]))
 
-    out.mkdir(parents=True, exist_ok=True)
     columns = _columns(config, loaded)
-    main, rest = split_subscriptions(feed_catalog(files), config)
-    data = {"timezone": "America/Denver", "kids": kids, "schools": schools,
+    main, rest = split_subscriptions(feed_catalog(files, config), config)
+    return {"timezone": "America/Denver", "kids": kids, "schools": schools,
             "columns": columns, "carpool": carpool,
             "subscribe": {"main": main, "more": rest}}
+
+
+def build_site(files: list[str], out: Path, feeds_dir: Path, config: Path | None = None) -> None:
+    data = collect(files, config)
+    out.mkdir(parents=True, exist_ok=True)
     (out / "schedule.json").write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     assets = resources.files("sbtical") / "site_assets"
     for name in ("index.html", "icon.png"):
@@ -229,4 +249,4 @@ def build_site(files: list[str], out: Path, feeds_dir: Path, config: Path | None
     if feeds_dir.exists():
         shutil.copytree(feeds_dir, out / "feeds", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
-    print(f"wrote site to {out} ({len(kids)} kids, {len(schools)} schools)")
+    print(f"wrote site to {out} ({len(data['kids'])} kids, {len(data['schools'])} schools)")
