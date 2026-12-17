@@ -2,12 +2,12 @@
 
 One short event per distinct first / last thing, with the kids who share it merged:
 
-    DR: 7:00 Pickup
-    F: CTEC 7:30
-    SL: Brighton 7:45
+    DR 7:00 Pickup
+    F 7:30 CTEC
+    SL 7:45 Brighton
     ...
-    SL: Brighton out 2:30
-    DRMB: 3:10 Pickup (Aaron)
+    SL 2:30 Brighton out
+    DRMB 3:10 Pickup (Aaron)
 
 First: the earliest of a kid's first class and a morning carpool pickup.
 Last: their afternoon carpool pickup, or else when their last class ends.
@@ -40,9 +40,10 @@ def first_things(data: dict, labels: dict[str, str]) -> dict[str, list[tuple[str
     """{date: [(HH:MM, summary text, detail, [initials])]}, in time then kid order.
 
     Per kid and day, two entries:
-    - first: the earlier of their first class and a carpool pickup ("7:00 Pickup")
-    - last: their afternoon carpool pickup if they're on one ("3:10 Pickup (Aaron)"),
-      else when their last class ends ("Brighton out 2:30")
+    - first: the earlier of their first class and a carpool pickup ("Pickup", "Brighton")
+    - last: their afternoon carpool pickup if they're on one ("Pickup (Aaron)"),
+      else when their last class ends ("Brighton out")
+    The feed's event names put initials and time in front: "SL 7:45 Brighton".
     Kids with the same entry are merged.
     """
     order = [k["initial"] for k in data["kids"]]
@@ -66,19 +67,19 @@ def first_things(data: dict, labels: dict[str, str]) -> dict[str, list[tuple[str
             items = k["days"].get(date, {}).get("items", [])
             runs = [r for r in data["carpool"].get(date, [])
                     if any(kid in kids for _t, _s, kids in r[5])]
-            firsts = [(st, f"{labels.get(sc, sc)} {_clock(st)}", f"{title} {_clock(st)}–{_clock(en)}")
+            firsts = [(st, f"{labels.get(sc, sc)}", f"{title} {_clock(st)}–{_clock(en)}")
                       for st, en, title, _b, sc in items]
-            firsts += [(r[0], f"{_clock(r[0])} Pickup", r[3]) for r in runs if r[0] < AFTERNOON]
+            firsts += [(r[0], "Pickup", r[3]) for r in runs if r[0] < AFTERNOON]
             if not firsts:
                 continue
             add(min(firsts), kid)
             pm = [r for r in runs if r[0] >= AFTERNOON]
             if pm:
                 r = max(pm)
-                add((r[0], f"{_clock(r[0])} Pickup" + (f" ({r[4]})" if r[4] else ""), r[3]), kid)
+                add((r[0], "Pickup" + (f" ({r[4]})" if r[4] else ""), r[3]), kid)
             elif busy := [x for x in items if x[3]] or items:  # not a lunch after the last class
                 st, en, title, _b, sc = max(busy, key=lambda x: x[1])
-                add((en, f"{labels.get(sc, sc)} out {_clock(en)}", f"{title} {_clock(st)}–{_clock(en)}"), kid)
+                add((en, f"{labels.get(sc, sc)} out", f"{title} {_clock(st)}–{_clock(en)}"), kid)
         if groups:
             out[date] = [(start, text, " / ".join(g["details"]), sorted(g["kids"], key=order.index))
                          for (start, text), g in sorted(groups.items(),
@@ -100,7 +101,7 @@ def build_first_up_feed(files: list[str], config: Path | None = None):
         for start, text, detail, kids in items:
             h, m = map(int, start.split(":"))
             at = dt.datetime.combine(d, dt.time(h, m), tzinfo=school.timezone)
-            summary = f"{''.join(kids)}: {text}"
+            summary = f"{''.join(kids)} {_clock(start)} {text}"
             uid = hashlib.sha1(f"{date}|{text}".encode()).hexdigest()[:12]
             cal.add_component(_event(f"first-up-{date}-{uid}", summary, stamp,
                                      dtstart=at, dtend=at + LENGTH, description=detail,

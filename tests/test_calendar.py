@@ -492,10 +492,10 @@ def test_first_up_merges_kids_and_picks_earliest():
         ]},
     }
     got = first_things(data, {"brighton": "Brighton", "ctec": "CTEC"})["2026-12-17"]
-    assert [f"{''.join(k)}: {t}" for _s, t, _d, k in got] == [
-        "DR: 7:00 Pickup", "F: CTEC 7:30", "SL: Brighton 7:45", "MB: 7:45 Pickup",
-        "SL: Brighton out 8:46", "F: CTEC out 9:55", "DRMB: 3:10 Pickup (Aaron)"]
+    assert [f"{''.join(k)} {s} {t}" for s, t, _d, k in got] == [
+        "DR 07:00 Pickup", "F 07:30 CTEC", "SL 07:45 Brighton", "MB 07:45 Pickup",
+        "SL 08:46 Brighton out", "F 09:55 CTEC out", "DRMB 15:10 Pickup (Aaron)"]
     # A lunch after the last class isn't the end of the day.
     data["kids"][2]["days"]["2026-12-17"]["items"].append(["08:46", "09:20", "Lunch", False, "brighton"])
-    lasts = [t for _s, t, _d, k in first_things(data, {"brighton": "Brighton"})["2026-12-17"] if "L" in k]
-    assert "Brighton out 8:46" in lasts
+    lasts = [(s, t) for s, t, _d, k in first_things(data, {"brighton": "Brighton"})["2026-12-17"] if "L" in k]
+    assert ("08:46", "Brighton out") in lasts
