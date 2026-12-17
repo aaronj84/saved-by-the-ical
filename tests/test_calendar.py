@@ -499,3 +499,16 @@ def test_first_up_merges_kids_and_picks_earliest():
     data["kids"][2]["days"]["2026-12-17"]["items"].append(["08:46", "09:20", "Lunch", False, "brighton"])
     lasts = [(s, t) for s, t, _d, k in first_things(data, {"brighton": "Brighton"})["2026-12-17"] if "L" in k]
     assert ("08:46", "Brighton out") in lasts
+
+
+def test_first_last_feed_uids_are_unique():
+    import collections
+
+    from sbtical.first_up import build_first_up_feed
+
+    root = Path(__file__).parent.parent
+    files = sorted(str(p) for p in (root / "data/schools").glob("*.yaml")) + sorted(
+        str(p) for p in (root / "data/people").glob("*.yaml")) + [str(root / "data/carpool.yaml")]
+    cal = build_first_up_feed(files, root / "data/site.yaml")
+    uids = collections.Counter(str(e["UID"]) for e in cal.walk("VEVENT"))
+    assert uids and max(uids.values()) == 1

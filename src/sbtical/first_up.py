@@ -102,7 +102,7 @@ def build_first_up_feed(files: list[str], config: Path | None = None):
             h, m = map(int, start.split(":"))
             at = dt.datetime.combine(d, dt.time(h, m), tzinfo=school.timezone)
             summary = f"{''.join(kids)} {_clock(start)} {text}"
-            uid = hashlib.sha1(f"{date}|{text}".encode()).hexdigest()[:12]
+            uid = hashlib.sha1(f"{date}|{start}|{text}".encode()).hexdigest()[:12]  # unique per event
             cal.add_component(_event(f"first-up-{date}-{uid}", summary, stamp,
                                      dtstart=at, dtend=at + LENGTH, description=detail,
                                      transp="TRANSPARENT"))
