@@ -385,7 +385,7 @@ def test_site_json_kids_and_schools(tmp_path):
     l_mon = kids["L"]["days"]["2026-11-16"]["items"]
     assert ["11:36", "12:11", "Lunch", False, "brighton"] in l_mon
     assert ["07:45", "08:46", "AP European History", True, "brighton"] in l_mon
-    # Fynn's items are tagged with the school they happen at.
+    # F's items are tagged with the school they happen at.
     f_tue = kids["F"]["days"]["2026-11-17"]["items"]
     assert {i[4] for i in f_tue} == {"jordan", "brighton"}
     assert kids["D"]["days"]["2026-11-16"]["notes"] == ["Butler B Day"]
