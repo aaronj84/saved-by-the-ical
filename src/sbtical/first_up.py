@@ -1,13 +1,17 @@
-""""First Up" feed: each kid's first thing of the day, for planning mornings.
+""""First & Last" feed: when each kid's day starts and ends, for planning.
 
-One short event per distinct first thing, with the kids who share it merged:
+One short event per distinct first / last thing, with the kids who share it merged:
 
+    DR: 7:00 Pickup
     F: CTEC 7:30
     SL: Brighton 7:45
-    DR: 7:00 Pickup
+    ...
+    SL: Brighton out 2:30
+    DRMB: 3:10 Pickup (Aaron)
 
-A kid's first thing is the earliest of their class calendar and any carpool
-run they're picked up on. Built from the same data as the site
+First: the earliest of a kid's first class and a morning carpool pickup.
+Last: their afternoon carpool pickup, or else when their last class ends.
+Built from the same data as the site
 (`site.collect`), so the two can't disagree.
 """
 
@@ -29,34 +33,56 @@ def _clock(hhmm: str) -> str:
     return f"{(h + 11) % 12 + 1}:{m:02d}"
 
 
+AFTERNOON = "12:00"  # carpool runs from here on are pickups at the end of the day
+
+
 def first_things(data: dict, labels: dict[str, str]) -> dict[str, list[tuple[str, str, str, list[str]]]]:
-    """{date: [(HH:MM, summary text, detail, [initials])]}, in time then kid order."""
+    """{date: [(HH:MM, summary text, detail, [initials])]}, in time then kid order.
+
+    Per kid and day, two entries:
+    - first: the earlier of their first class and a carpool pickup ("7:00 Pickup")
+    - last: their afternoon carpool pickup if they're on one ("3:10 Pickup (Aaron)"),
+      else when their last class ends ("Brighton out 2:30")
+    Kids with the same entry are merged.
+    """
     order = [k["initial"] for k in data["kids"]]
-    out: dict[str, dict[tuple[str, str], dict]] = {}
+    out: dict[str, list] = {}
     dates = set(data["carpool"])
     for k in data["kids"]:
         dates |= set(k["days"])
     for date in sorted(dates):
         groups: dict[tuple[str, str], dict] = {}
-        for k in data["kids"]:
-            kid = k["initial"]
-            cands = []  # (time, text, detail)
-            for start, end, title, _busy, school in k["days"].get(date, {}).get("items", []):
-                cands.append((start, f"{labels.get(school, school)} {_clock(start)}", f"{title} {_clock(start)}–{_clock(end)}"))
-            for start, _end, _short, title, _driver, stops in data["carpool"].get(date, []):
-                if any(kid in kids for _t, _s, kids in stops):
-                    cands.append((start, f"{_clock(start)} Pickup", title))
-            if not cands:
-                continue
-            start, text, detail = min(cands)
+
+        def add(entry, kid):
+            start, text, detail = entry
             g = groups.setdefault((start, text), {"kids": [], "details": []})
-            g["kids"].append(kid)
+            if kid not in g["kids"]:
+                g["kids"].append(kid)
             if detail not in g["details"]:
                 g["details"].append(detail)
+
+        for k in data["kids"]:
+            kid = k["initial"]
+            items = k["days"].get(date, {}).get("items", [])
+            runs = [r for r in data["carpool"].get(date, [])
+                    if any(kid in kids for _t, _s, kids in r[5])]
+            firsts = [(st, f"{labels.get(sc, sc)} {_clock(st)}", f"{title} {_clock(st)}–{_clock(en)}")
+                      for st, en, title, _b, sc in items]
+            firsts += [(r[0], f"{_clock(r[0])} Pickup", r[3]) for r in runs if r[0] < AFTERNOON]
+            if not firsts:
+                continue
+            add(min(firsts), kid)
+            pm = [r for r in runs if r[0] >= AFTERNOON]
+            if pm:
+                r = max(pm)
+                add((r[0], f"{_clock(r[0])} Pickup" + (f" ({r[4]})" if r[4] else ""), r[3]), kid)
+            elif busy := [x for x in items if x[3]] or items:  # not a lunch after the last class
+                st, en, title, _b, sc = max(busy, key=lambda x: x[1])
+                add((en, f"{labels.get(sc, sc)} out {_clock(en)}", f"{title} {_clock(st)}–{_clock(en)}"), kid)
         if groups:
             out[date] = [(start, text, " / ".join(g["details"]), sorted(g["kids"], key=order.index))
                          for (start, text), g in sorted(groups.items(),
-                                                        key=lambda kv: (kv[0][0], order.index(kv[1]["kids"][0])))]
+                                                        key=lambda kv: (kv[0][0], min(order.index(x) for x in kv[1]["kids"])))]
     return out
 
 

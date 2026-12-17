@@ -21,10 +21,10 @@ Copy a link below, then:
 
 ### Our calendars
 
-**First Up** — Each kid's first thing of the day: their first class or carpool pickup.
+**First & Last** — When each kid's day starts and ends: first class or pickup, and last class or afternoon pickup.
 
 ```
-webcal://aaronj84.github.io/saved-by-the-ical/feeds/family/first-up.ics
+webcal://aaronj84.github.io/saved-by-the-ical/feeds/family/first-last.ics
 ```
 
 **Carpool Calendar** — All carpool pickups for the Butler kids.
